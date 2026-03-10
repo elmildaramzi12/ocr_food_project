@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OCR Food Label Scanner</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #f0f4f8;
+            min-height: 100vh;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2ecc71, #27ae60);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+
+        .header h1 {
+            font-size: 22px;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 13px;
+            opacity: 0.9;
+            margin-top: 4px;
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+        }
+
+        .card h2 {
+            font-size: 16px;
+            color: #2d3436;
+            margin-bottom: 14px;
+            font-weight: 600;
+        }
+
+        /* Camera / Upload Buttons */
+        .scan-buttons {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .btn-scan {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            transition: transform 0.2s;
+        }
+
+        .btn-scan:active {
+            transform: scale(0.97);
+        }
+
+        .btn-camera {
+            background: linear-gradient(135deg, #2ecc71, #27ae60);
+            color: white;
+        }
+
+        .btn-gallery {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+        }
+
+        .btn-scan .icon {
+            font-size: 28px;
+        }
+
+        /* Hidden file inputs */
+        #cameraInput {
+            display: none;
+        }
+
+        #galleryInput {
+            display: none;
+        }
+
+        /* Image Preview */
+        .preview-container {
+            display: none;
+            margin-bottom: 16px;
+        }
+
+        .preview-container img {
+            width: 100%;
+            border-radius: 12px;
+            max-height: 250px;
+            object-fit: cover;
+        }
+
+        /* Packaging Type */
+        .select-label {
+            font-size: 14px;
+            color: #636e72;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 14px;
+            color: #2d3436;
+            background: white;
+            appearance: none;
+            outline: none;
+        }
+
+        select:focus {
+            border-color: #2ecc71;
+        }
+
+        /* Extract Button */
+        .btn-extract {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #2ecc71, #27ae60);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 16px;
+            transition: transform 0.2s;
+            display: none;
+        }
+
+        .btn-extract:active {
+            transform: scale(0.98);
+        }
+
+        /* Loading */
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #e0e0e0;
+            border-top: 4px solid #2ecc71;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 12px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading p {
+            color: #636e72;
+            font-size: 14px;
+        }
+
+        /* Result */
+        .result-card {
+            display: none;
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .result-header h2 {
+            font-size: 16px;
+            color: #2d3436;
+            font-weight: 600;
+        }
+
+        .badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .badge-tesseract {
+            background: #e8f5e9;
+            color: #27ae60;
+        }
+
+        .badge-google {
+            background: #e3f2fd;
+            color: #2980b9;
+        }
+
+        .stat-row {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .stat-box {
+            flex: 1;
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .stat-box .value {
+            font-size: 20px;
+            font-weight: 700;
+            color: #2d3436;
+        }
+
+        .stat-box .label {
+            font-size: 11px;
+            color: #636e72;
+            margin-top: 2px;
+        }
+
+        .confidence-bar-container {
+            margin-bottom: 16px;
+        }
+
+        .confidence-bar-container .bar-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            color: #636e72;
+            margin-bottom: 6px;
+        }
+
+        .bar {
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 1s ease;
+        }
+
+        .bar-high { background: #2ecc71; }
+        .bar-medium { background: #f39c12; }
+        .bar-low { background: #e74c3c; }
+
+        .extracted-text {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 14px;
+            font-size: 13px;
+            color: #2d3436;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            max-height: 200px;
+            overflow-y: auto;
+            border-left: 4px solid #2ecc71;
+        }
+
+        .steps-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .step-tag {
+            background: #e8f5e9;
+            color: #27ae60;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .btn-scan-again {
+            width: 100%;
+            padding: 14px;
+            background: #f8f9fa;
+            color: #2d3436;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 8px;
+        }
+
+        /* Error */
+        .error-card {
+            display: none;
+            background: #fff5f5;
+            border: 2px solid #ffcccc;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 16px;
+            text-align: center;
+        }
+
+        .error-card .error-icon {
+            font-size: 40px;
+            margin-bottom: 10px;
+        }
+
+        .error-card p {
+            color: #e74c3c;
+            font-size: 14px;
+        }
+
+        .saved-badge {
+            background: #e8f5e9;
+            color: #27ae60;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            text-align: center;
+            margin-top: 12px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>🔍 Food Label Scanner</h1>
+        <p>Scan any food label to extract ingredients</p>
+    </div>
+
+    <div class="container">
+
+        <!-- Scan Card -->
+        <div class="card">
+            <h2>📷 Scan Food Label</h2>
+
+            <div class="scan-buttons">
+                <button class="btn-scan btn-camera" onclick="document.getElementById('cameraInput').click()">
+                    <span class="icon">📸</span>
+                    Take Photo
+                </button>
+                <button class="btn-scan btn-gallery" onclick="document.getElementById('galleryInput').click()">
+                    <span class="icon">🖼️</span>
+                    Gallery
+                </button>
+            </div>
+
+            <!-- Camera input (opens camera on phone) -->
+            <input type="file" id="cameraInput" accept="image/*" capture="environment" onchange="handleImage(this)">
+
+            <!-- Gallery input -->
+            <input type="file" id="galleryInput" accept="image/*" onchange="handleImage(this)">
+
+            <!-- Image Preview -->
+            <div class="preview-container" id="previewContainer">
+                <img id="previewImage" src="" alt="Preview">
+            </div>
+
+            <!-- Packaging Type -->
+            <label class="select-label">📦 Packaging Type</label>
+            <select id="packagingType">
+                <option value="unknown">Unknown</option>
+                <option value="cardboard">Cardboard / Paper Box</option>
+                <option value="plastic">Plastic Wrapping</option>
+                <option value="metallic">Metallic / Glossy (Tin, Can)</option>
+                <option value="flexible">Flexible Packaging (Sachet)</option>
+            </select>
+
+            <!-- Extract Button -->
+            <button class="btn-extract" id="extractBtn" onclick="extractText()">
+                🔍 Extract Ingredients
+            </button>
+        </div>
+
+        <!-- Loading -->
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Scanning your food label...</p>
+            <p style="font-size:12px; margin-top:4px; color:#aaa">This may take a few seconds</p>
+        </div>
+
+        <!-- Error -->
+        <div class="error-card" id="errorCard">
+            <div class="error-icon">❌</div>
+            <p id="errorMessage">Something went wrong. Please try again.</p>
+        </div>
+
+        <!-- Result -->
+        <div class="result-card" id="resultCard">
+            <div class="result-header">
+                <h2>✅ Extracted Text</h2>
+                <span class="badge" id="engineBadge">tesseract</span>
+            </div>
+
+            <div class="stat-row">
+                <div class="stat-box">
+                    <div class="value" id="confidenceValue">0%</div>
+                    <div class="label">Confidence</div>
+                </div>
+                <div class="stat-box">
+                    <div class="value" id="timeValue">0s</div>
+                    <div class="label">Process Time</div>
+                </div>
+            </div>
+
+            <div class="confidence-bar-container">
+                <div class="bar-label">
+                    <span>Accuracy</span>
+                    <span id="confidenceLabel">Low</span>
+                </div>
+                <div class="bar">
+                    <div class="bar-fill" id="confidenceBar" style="width:0%"></div>
+                </div>
+            </div>
+
+            <div class="extracted-text" id="extractedText"></div>
+
+            <div>
+                <p style="font-size:12px; color:#636e72; margin-top:12px;">Preprocessing steps applied:</p>
+                <div class="steps-list" id="stepsList"></div>
+            </div>
+
+            <div class="saved-badge">
+                ✅ Result saved to database
+            </div>
+
+            <button class="btn-scan-again" onclick="scanAgain()">
+                🔄 Scan Another Label
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // CHANGE THIS to your API URL later when deployed
+        // For now keep as localhost for testing
+        const API_URL = "http://127.0.0.1:8000";
+
+        let selectedFile = null;
+
+        function handleImage(input) {
+            if (input.files && input.files[0]) {
+                selectedFile = input.files[0];
+
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('previewImage').src = e.target.result;
+                    document.getElementById('previewContainer').style.display = 'block';
+                    document.getElementById('extractBtn').style.display = 'block';
+                }
+                reader.readAsDataURL(input.files[0]);
+
+                // Hide previous results
+                document.getElementById('resultCard').style.display = 'none';
+                document.getElementById('errorCard').style.display = 'none';
+            }
+        }
+
+        async function extractText() {
+            if (!selectedFile) return;
+
+            // Show loading
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('extractBtn').style.display = 'none';
+            document.getElementById('resultCard').style.display = 'none';
+            document.getElementById('errorCard').style.display = 'none';
+
+            const packagingType = document.getElementById('packagingType').value;
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            formData.append('packaging_type', packagingType);
+
+            try {
+                const response = await fetch(`${API_URL}/extract`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                // Hide loading
+                document.getElementById('loading').style.display = 'none';
+
+                if (response.ok) {
+                    showResult(data);
+                } else {
+                    showError('Server error. Please try again.');
+                }
+
+            } catch (error) {
+                document.getElementById('loading').style.display = 'none';
+                showError('Cannot connect to server. Make sure the API is running.');
+            }
+        }
+
+        function showResult(data) {
+            const confidence = data.confidence;
+
+            // Engine badge
+            const badge = document.getElementById('engineBadge');
+            badge.textContent = data.engine_used;
+            badge.className = 'badge ' + (data.engine_used === 'tesseract' ? 'badge-tesseract' : 'badge-google');
+
+            // Stats
+            document.getElementById('confidenceValue').textContent = confidence.toFixed(1) + '%';
+            document.getElementById('timeValue').textContent = data.processing_time_seconds + 's';
+
+            // Confidence bar
+            const bar = document.getElementById('confidenceBar');
+            const label = document.getElementById('confidenceLabel');
+            bar.style.width = confidence + '%';
+
+            if (confidence >= 75) {
+                bar.className = 'bar-fill bar-high';
+                label.textContent = 'High';
+            } else if (confidence >= 50) {
+                bar.className = 'bar-fill bar-medium';
+                label.textContent = 'Medium';
+            } else {
+                bar.className = 'bar-fill bar-low';
+                label.textContent = 'Low';
+            }
+
+            // Extracted text
+            document.getElementById('extractedText').textContent = data.extracted_text || 'No text found';
+
+            // Steps
+            const stepsList = document.getElementById('stepsList');
+            stepsList.innerHTML = '';
+            data.preprocessing_steps.forEach(step => {
+                const tag = document.createElement('span');
+                tag.className = 'step-tag';
+                tag.textContent = step;
+                stepsList.appendChild(tag);
+            });
+
+            document.getElementById('resultCard').style.display = 'block';
+        }
+
+        function showError(message) {
+            document.getElementById('errorMessage').textContent = message;
+            document.getElementById('errorCard').style.display = 'block';
+            document.getElementById('extractBtn').style.display = 'block';
+        }
+
+        function scanAgain() {
+            document.getElementById('resultCard').style.display = 'none';
+            document.getElementById('previewContainer').style.display = 'none';
+            document.getElementById('extractBtn').style.display = 'none';
+            document.getElementById('previewImage').src = '';
+            document.getElementById('cameraInput').value = '';
+            document.getElementById('galleryInput').value = '';
+            selectedFile = null;
+        }
+    </script>
+
+</body>
+</html>
